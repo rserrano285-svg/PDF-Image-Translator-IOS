@@ -544,15 +544,40 @@
       return (max-min) < 55;
     }
 
-    // Agrupa las palabras del OCR en líneas por altura de baseline.
+    // Mediana de un anillo de píxeles limpios alrededor del cuadro de texto.
+    function wRingColor(ctx, x, y, w, h, pad) {
+      pad = pad || 4;
+      const samples=[];
+      const push=(sx,sy,sw,sh)=>{
+        const a=wRead(ctx,sx,sy,sw,sh); if(!a) return;
+        const step=Math.max(1,Math.floor(a.w/30));
+        for(let px=0;px<a.w;px+=step) for(const py of [0,a.h-1]) {
+          const i=(py*a.w+px)*4;
+          if(a.data[i+3]>200) samples.push({r:a.data[i],g:a.data[i+1],b:a.data[i+2]});
+        }
+      };
+      push(x-pad,y-pad,w+pad*2,pad);
+      push(x-pad,y+h,w+pad*2,pad);
+      push(x-pad,y,pad,h);
+      push(x+w,y,pad,h);
+      if(!samples.length) return {r:255,g:255,b:255};
+      const med=k=>samples.map(s=>s[k]).sort((a,b)=>a-b)[Math.floor(samples.length/2)];
+      return {r:med('r'),g:med('g'),b:med('b')};
+    }
+
+    // Filtra basura del OCR, agrupa en líneas y luego en PÁRRAFOS para traducirlos enteros.
     function wWordLines(words) {
       const items=[];
       for (const it of words||[]) {
-        const str=(it.text||'').replace(/\s+/g,' ').trim(); if (!str) continue;
+        const str=(it.text||'').replace(/\s+/g,' ').trim();
+        const conf=Number(it.confidence ?? it.conf ?? 100);
         const b=it.bbox||{};
         const x=Number(b.x0)||0, y0=Number(b.y0)||0;
         const x1=Number(b.x1)||x+10, y1=Number(b.y1)||y0+12;
-        items.push({str,x,x1,y0,y1,w:Math.max(1,x1-x),h:Math.max(1,y1-y0)});
+        const h=Math.max(1,y1-y0);
+        const letters=(str.match(/\p{L}/gu)||[]).length;
+        if (conf < 65 || h < 10 || letters < 2 || !/\p{L}/u.test(str)) continue;
+        items.push({str,x,x1,y0,y1,w:Math.max(1,x1-x),h});
       }
       items.sort((a,b)=>a.y0-b.y0 || a.x-b.x);
       const lines=[];
@@ -566,17 +591,31 @@
           best.items.push(it);
           best.x=Math.min(best.x,it.x); best.x1=Math.max(best.x1,it.x1);
           best.y0=Math.min(best.y0,it.y0); best.y1=Math.max(best.y1,it.y1);
-          best.h=Math.max(best.h,it.h);
-        } else lines.push({items:[it],x:it.x,x1:it.x1,y0:it.y0,y1:it.y1,h:it.h});
+          best.h=Math.max(best.h,it.h); best.w=best.x1-best.x;
+        } else lines.push({items:[it],x:it.x,x1:it.x1,y0:it.y0,y1:it.y1,h:it.h,w:it.w});
       }
       for (const l of lines) l.items.sort((a,b)=>a.x-b.x);
-      return lines.sort((a,b)=>a.y0-b.y0);
+      lines.sort((a,b)=>a.y0-b.y0);
+
+      const paragraphs=[];
+      for (const l of lines) {
+        const prev=paragraphs[paragraphs.length-1];
+        const gap=prev ? l.y0-prev.y1 : 0;
+        const sameCol=prev && Math.abs(l.x-prev.x) < Math.max(24,prev.w*0.15);
+        if (prev && gap>=-4 && gap<=prev.h*0.75 && sameCol) {
+          prev.items.push(...l.items);
+          prev.x=Math.min(prev.x,l.x); prev.x1=Math.max(prev.x1,l.x1);
+          prev.y1=Math.max(prev.y1,l.y1); prev.w=prev.x1-prev.x;
+        } else paragraphs.push({items:[...l.items],x:l.x,x1:l.x1,y0:l.y0,y1:l.y1,h:l.h,w:l.w});
+      }
+      return paragraphs;
     }
 
     // Divide una línea en tramos de igual color (p. ej. etiqueta roja + texto blanco).
     function wColorSegments(line, ctx) {
       const segs=[];
-      for (const word of line.items) {
+      const words=[...line.items].sort((a,b)=>a.y0-b.y0 || a.x-b.x);
+      for (const word of words) {
         const x=Math.max(0,word.x-1), y=Math.max(0,word.y0-1);
         const w=Math.min(word.w+2,ctx.canvas.width-x), h=Math.min(word.h+2,ctx.canvas.height-y);
         const bg=wModeColor(ctx,x,y,w,h,null,0) || {r:0,g:0,b:0};
@@ -592,28 +631,31 @@
       return segs;
     }
 
-    // Dibuja la traducción reduciendo la fuente hasta que cabe en ANCHO y ALTO.
+    // Búsqueda binaria del tamaño de fuente: el párrafo debe caber en ancho y alto.
     function wDrawFitted(ctx, text, x, top, maxWidth, maxHeight, baseSize, color, bold) {
       const words=text.split(/\s+/).filter(Boolean);
-      let size=Math.max(6,Math.min(baseSize,30)), rows=[];
-      for (; size>=6; size-=0.5) {
+      const wrap=(size)=>{
         ctx.font=`${bold?'bold ':''}${size}px sans-serif`;
-        rows=[]; let cur='';
+        const out=[]; let cur='';
         for (const word of words) {
           const t=cur?cur+' '+word:word;
-          if (cur && ctx.measureText(t).width>maxWidth) { rows.push(cur); cur=word; }
+          if (cur && ctx.measureText(t).width>maxWidth) { out.push(cur); cur=word; }
           else cur=t;
         }
-        if (cur) rows.push(cur);
-        if (rows.every((r)=>ctx.measureText(r).width<=maxWidth) && rows.length*size*1.08<=maxHeight) break;
+        if (cur) out.push(cur);
+        return out;
+      };
+      let lo=6, hi=Math.max(6,Math.min(baseSize,30));
+      let bestSize=hi, bestRows=wrap(hi);
+      for (let i=0;i<14;i++) {
+        const mid=(lo+hi)/2;
+        const rows=wrap(mid);
+        const fits=rows.every((r)=>ctx.measureText(r).width<=maxWidth) && rows.length*mid*1.08<=maxHeight;
+        if (fits) { bestSize=mid; bestRows=rows; lo=mid; } else hi=mid;
       }
-      if (rows.length*size*1.08 > maxHeight) {
-        rows=[text];
-        ctx.font=`${bold?'bold ':''}${size}px sans-serif`;
-        const single=ctx.measureText(text).width;
-        if (single>maxWidth) { size=Math.max(7,size*maxWidth/single); ctx.font=`${bold?'bold ':''}${size}px sans-serif`; }
-      }
-      // Si incluso al mínimo sigue sin caber, recortar con elipsis.
+      let size=bestSize, rows=bestRows;
+      ctx.font=`${bold?'bold ':''}${size}px sans-serif`;
+      // Recortar con elipsis si ni al mínimo cabe en una sola línea.
       if (rows.length===1 && ctx.measureText(rows[0]).width>maxWidth) {
         let t=rows[0];
         while (t.length>1 && ctx.measureText(t+'…').width>maxWidth) t=t.slice(0,-1);
@@ -729,14 +771,31 @@
       const ctx = canvas.getContext('2d', { willReadFrequently: true });
       ctx.drawImage(img, 0, 0);
       const worker = await getOcrWorker(ocrLangs());
-      const { data } = await worker.recognize(canvas);
+      let ocrData = (await worker.recognize(canvas)).data;
+      let scaleFactor = 1;
+      // Si el primer OCR no encontró palabras, repetir a 2x (ayuda con fuentes estilizadas).
+      if (!ocrData.words || !ocrData.words.length) {
+        const big = document.createElement('canvas');
+        big.width = Math.min(6400, canvas.width*2);
+        big.height = Math.min(6400, canvas.height*2);
+        big.getContext('2d').drawImage(canvas,0,0,big.width,big.height);
+        ocrData = (await worker.recognize(big)).data;
+        scaleFactor = canvas.width/big.width;
+      }
+      const scaledWords = (ocrData.words||[]).map((w) => {
+        const b=w.bbox||{x0:0,y0:0,x1:10,y1:10};
+        return {
+          text:w.text, confidence:w.confidence,
+          bbox:{x0:b.x0*scaleFactor,y0:b.y0*scaleFactor,x1:b.x1*scaleFactor,y1:b.y1*scaleFactor}
+        };
+      });
 
       // Trabajar por palabras permite conservar los colores de cada etiqueta.
-      let lines = wWordLines(data.words);
+      let lines = wWordLines(scaledWords);
       if (!lines.length) {
-        lines = ocrLines(data, canvas.width).map((b) => ({
-          x: b.x, x1: b.x + b.w, y0: b.y - b.h, y1: b.y, h: b.h,
-          items: [{ str: b.str, x: b.x, x1: b.x + b.w, y0: b.y - b.h, y1: b.y, w: b.w, h: b.h }]
+        lines = ocrLines(ocrData, canvas.width).map((b) => ({
+          x: b.x*scaleFactor, x1: (b.x+b.w)*scaleFactor, y0: (b.y-b.h)*scaleFactor, y1: b.y*scaleFactor, h: b.h*scaleFactor,
+          items: [{ str: b.str, x: b.x*scaleFactor, x1: (b.x+b.w)*scaleFactor, y0: (b.y-b.h)*scaleFactor, y1: b.y*scaleFactor, w: b.w*scaleFactor, h: b.h*scaleFactor }]
         }));
       }
       if (!lines.length) throw new Error('No se encontró texto en la imagen.');
@@ -751,14 +810,15 @@
 
       setProgress('Traduciendo…');
       let candidates = 0, changed = 0;
+      const jobs = [];
       for (const line of lines) {
         const full = line.items.map((w)=>w.str).join(' ').replace(/\s+/g,' ').trim();
         if (!/\p{L}/u.test(full)) continue;
         candidates++;
-        const left = Math.max(0,line.x-2), top = Math.max(0,line.y0-2);
-        const boxW = Math.min(line.x1-left+4, canvas.width-left);
-        const boxH = Math.min(line.maxH+4, canvas.height-top);
-        // Solo se traducen líneas sobre fondo liso; sobre fotos se deja el original.
+        const left = Math.max(0,line.x-3), top = Math.max(0,line.y0-3);
+        const boxW = Math.min(line.x1-left+6, canvas.width-left);
+        const boxH = Math.min(line.maxH+6, canvas.height-top);
+        // Solo se traducen párrafos sobre fondo liso; sobre fotos se deja el original.
         const bandH = Math.max(4, Math.round(line.h*0.8));
         const bandY = top - bandH - 2 >= 0 ? top - bandH - 2 : top + boxH + 2;
         if (!wUniformBand(ctx,left,bandY,boxW,bandH)) continue;
@@ -767,23 +827,30 @@
         for (const s of segs) s.out = await translateText(s.text, to, from);
         if (segs.some((s)=>s.out.trim() && s.out.trim()!==s.text.trim())) changed++;
 
-        const bg = wModeColor(ctx,left,bandY,boxW,bandH,null,0) || {r:255,g:255,b:255};
-        ctx.fillStyle=wToHex(bg.r,bg.g,bg.b);
-        ctx.fillRect(left,top,boxW,boxH);
-
+        const bg = wRingColor(ctx,left,top,boxW,boxH,4);
         const lineW = Math.max(24,line.x1-line.x);
         const base = Math.max(9,Math.min(line.h*0.85,28));
-        // Repartir el ancho también según lo largo que quede el texto traducido.
         const weights = segs.map((s)=>Math.max(24,(s.x1-s.x0),(s.out||s.text).length*base*0.5));
         const sumW = weights.reduce((a,b)=>a+b,0);
-        const bold = line.h >= 38; // solo títulos grandes
+        const bold = line.h >= 38;
+        const draws=[];
         let cursor = line.x;
         for (let i=0;i<segs.length;i++) {
           const s=segs[i];
           const segW = Math.max(28,lineW*weights[i]/sumW);
-          wDrawFitted(ctx, s.out||s.text, cursor, top, segW, line.maxH, base, s.color, bold);
+          draws.push({text:s.out||s.text,x:cursor,width:segW,color:s.color,bold});
           cursor += segW + 2;
         }
+        jobs.push({left,top,boxW,boxH,bg,draws,maxH:line.maxH,base});
+      }
+      // Primero se TAPAN todas las cajas; después se dibujan todos los textos.
+      // Así ningún rectángulo borra una traducción ya dibujada.
+      for (const j of jobs) {
+        ctx.fillStyle=wToHex(j.bg.r,j.bg.g,j.bg.b);
+        ctx.fillRect(j.left,j.top,j.boxW,j.boxH);
+      }
+      for (const j of jobs) {
+        for (const d of j.draws) wDrawFitted(ctx,d.text,d.x,j.top,d.width,j.maxH,j.base,d.color,d.bold);
       }
       let notice = candidates && !changed
         ? { text: 'No se detectaron cambios. Revisa el idioma de origen/destino.', cls: 'error' }

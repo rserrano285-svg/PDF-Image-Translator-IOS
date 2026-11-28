@@ -2,6 +2,15 @@
 
 Convención RS App: cada versión vive en su carpeta (`V1`, `V2`, …) y se registra aquí.
 
+## Corrección — Auditoría de traducción de imágenes (2026-11-28)
+
+- Filtro de OCR: confianza ≥ 65, altura ≥ 10 px y al menos 2 letras.
+- Agrupación en **párrafos** para traducir texto completo y volver a acomodarlo.
+- Dos pasadas: primero tapar todas las cajas (margen de 3 px) y después dibujar los textos.
+- Color de fondo por **mediana de anillo** alrededor del párrafo.
+- Búsqueda **binaria** del tamaño de fuente con `measureText`.
+- Reintento de OCR a 2x cuando el primer paso no detecta palabras.
+
 ## Mejora — Nombre incremental al guardar (2026-11-28)
 
 - Al guardar se sugiere el nombre original con número: `nombre1.pdf`, `nombre2.png`, etc.
