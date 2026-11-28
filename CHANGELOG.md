@@ -2,6 +2,12 @@
 
 Convención RS App: cada versión vive en su carpeta (`V1`, `V2`, …) y se registra aquí.
 
+## Mejora — Fondos con foto (2026-11-28)
+
+- El borrado del texto original ya no pinta un color sólido: estira una franja limpia de la zona, así se conservan mejor las fotos y los fondos claros.
+- Límite de altura más estricto y truncado con «…» para que las líneas traducidas no se pisen.
+- Umbral de color más alto para no dividir una línea en segmentos por antialias.
+
 ## V8 — Colores y formato conservados en imágenes (2026-11-27)
 
 - **Imágenes**: el OCR trabaja por palabra y detecta el color de la tinta de cada una, por lo que las etiquetas coloreadas (p. ej. rojas sobre fondo negro) conservan su color en la traducción.

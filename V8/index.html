@@ -515,6 +515,26 @@
       return {r:best.r/best.count,g:best.g/best.count,b:best.b/best.count};
     }
 
+    // Borra el texto original estirando una franja limpia de arriba: funciona
+    // sobre fondos lisos y también sobre fotos (no deja rectángulos sólidos).
+    function wFillRegion(ctx, x, y, w, h) {
+      const left=Math.max(0,Math.floor(x)), top=Math.max(0,Math.floor(y));
+      const right=Math.min(ctx.canvas.width,Math.ceil(x+w)), bottom=Math.min(ctx.canvas.height,Math.ceil(y+h));
+      const bw=right-left, bh=bottom-top;
+      if (bw<=0||bh<=0) return;
+      const stripH=Math.max(3,Math.min(bh,Math.round(bh*0.6)));
+      let sy=top-stripH-2;
+      if (sy<0) sy=top+bh+2;
+      if (sy<0||sy+stripH>ctx.canvas.height) {
+        const c=wModeColor(ctx,left,top,bw,bh) || {r:255,g:255,b:255};
+        ctx.fillStyle=wToHex(c.r,c.g,c.b); ctx.fillRect(left,top,bw,bh); return;
+      }
+      const tmp=document.createElement('canvas'); tmp.width=bw; tmp.height=stripH;
+      tmp.getContext('2d').drawImage(ctx.canvas,left,sy,bw,stripH,0,0,bw,stripH);
+      ctx.imageSmoothingEnabled=true;
+      ctx.drawImage(tmp,0,0,bw,stripH,left,top,bw,bh);
+    }
+
     // Agrupa las palabras del OCR en líneas por altura de baseline.
     function wWordLines(words) {
       const items=[];
@@ -555,7 +575,7 @@
         const bgLum=wLum({r:bg.r/255,g:bg.g/255,b:bg.b/255});
         const color=ink || (bgLum<0.5?{r:255,g:255,b:255}:{r:10,g:10,b:10});
         const last=segs[segs.length-1];
-        if (last && wDistance(last.color,color)<70) {
+        if (last && wDistance(last.color,color)<120) {
           last.text += (last.text?' ':'')+word.str;
           last.x1=word.x1;
         } else segs.push({text:word.str,color,x0:word.x,x1:word.x1});
@@ -566,8 +586,8 @@
     // Dibuja la traducción reduciendo la fuente hasta que cabe en ANCHO y ALTO.
     function wDrawFitted(ctx, text, x, top, maxWidth, maxHeight, baseSize, color, bold) {
       const words=text.split(/\s+/).filter(Boolean);
-      let size=Math.max(8,Math.min(baseSize,40)), rows=[];
-      for (; size>=8; size-=0.5) {
+      let size=Math.max(6,Math.min(baseSize,30)), rows=[];
+      for (; size>=6; size-=0.5) {
         ctx.font=`${bold?'bold ':''}${size}px sans-serif`;
         rows=[]; let cur='';
         for (const word of words) {
@@ -578,8 +598,10 @@
         if (cur) rows.push(cur);
         if (rows.every((r)=>ctx.measureText(r).width<=maxWidth) && rows.length*size*1.08<=maxHeight) break;
       }
-      ctx.fillStyle=wToHex(color.r,color.g,color.b);
       const lh=size*1.08;
+      const fit=Math.max(1,Math.floor(maxHeight/lh));
+      if (rows.length>fit) { rows=rows.slice(0,fit); rows[fit-1]=rows[fit-1].replace(/\s+\S*$/,'')+'…'; }
+      ctx.fillStyle=wToHex(color.r,color.g,color.b);
       rows.forEach((r,i)=>ctx.fillText(r,x,Math.min(ctx.canvas.height-2,top+size+i*lh)));
     }
 
@@ -722,12 +744,10 @@
         const boxW = Math.min(line.x1-left+4, canvas.width-left);
         const boxH = Math.min(line.maxH+4, canvas.height-top);
         // El color dominante de la zona respeta fondos negros, blancos y banners de color.
-        const bg = wModeColor(ctx,left,top,boxW,boxH,null,0) || {r:0,g:0,b:0};
-        ctx.fillStyle = wToHex(bg.r,bg.g,bg.b);
-        ctx.fillRect(left,top,boxW,boxH);
+        wFillRegion(ctx,left,top,boxW,boxH);
 
         const lineW = Math.max(24,line.x1-line.x);
-        const base = Math.max(10,Math.min(line.h*1.05,32));
+        const base = Math.max(9,Math.min(line.h*0.9,30));
         // Repartir el ancho también según lo largo que quede el texto traducido.
         const weights = segs.map((s)=>Math.max(24,(s.x1-s.x0),(s.out||s.text).length*base*0.5));
         const sumW = weights.reduce((a,b)=>a+b,0);
