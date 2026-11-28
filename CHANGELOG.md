@@ -2,6 +2,11 @@
 
 Convención RS App: cada versión vive en su carpeta (`V1`, `V2`, …) y se registra aquí.
 
+## Mejora — Nombre incremental al guardar (2026-11-28)
+
+- Al guardar se sugiere el nombre original con número: `nombre1.pdf`, `nombre2.png`, etc.
+- El contador por nombre base se guarda en `localStorage`.
+
 ## Corrección — Texto sobre foto (2026-11-28)
 
 - Si el fondo de una línea no es liso (foto, degradado), se deja el texto original: antes se estiraba una franja con texto y salían manchones.

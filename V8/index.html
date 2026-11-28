@@ -104,6 +104,20 @@
     const progressText = $('progress-text');
     const msg = $('msg');
 
+    // Nombre original + número incremental al guardar (nombre1.pdf, nombre2.pdf...).
+    function nextSaveName(name) {
+      const dot = name.lastIndexOf('.');
+      const base = dot > 0 ? name.slice(0,dot) : name;
+      const ext = dot > 0 ? name.slice(dot) : '';
+      let n = 1;
+      try {
+        const c = JSON.parse(localStorage.getItem('pdfTranslator:saveCounter') || '{}');
+        n = (c[base] || 0) + 1; c[base] = n;
+        localStorage.setItem('pdfTranslator:saveCounter', JSON.stringify(c));
+      } catch (e) { n = 1; }
+      return base + n + ext;
+    }
+
     // Destino por defecto: español. El usuario puede cambiarlo si lo desea.
     for (const [code, name] of LANGUAGES) {
       const o = document.createElement('option');
@@ -599,6 +613,12 @@
         const single=ctx.measureText(text).width;
         if (single>maxWidth) { size=Math.max(7,size*maxWidth/single); ctx.font=`${bold?'bold ':''}${size}px sans-serif`; }
       }
+      // Si incluso al mínimo sigue sin caber, recortar con elipsis.
+      if (rows.length===1 && ctx.measureText(rows[0]).width>maxWidth) {
+        let t=rows[0];
+        while (t.length>1 && ctx.measureText(t+'…').width>maxWidth) t=t.slice(0,-1);
+        rows=[t+'…'];
+      }
       const lh=size*1.08;
       ctx.fillStyle=wToHex(color.r,color.g,color.b);
       rows.forEach((r,i)=>ctx.fillText(r,x,Math.min(ctx.canvas.height-2,top+size+i*lh)));
@@ -695,7 +715,7 @@
       if (ocrUsed) notice = { text: 'PDF escaneado: se aplicó OCR antes de traducir.', cls: 'ok' };
       if (candidates && !changed) notice = { text: 'No se detectaron cambios. Revisa el idioma de origen/destino o si el archivo tiene texto legible.', cls: 'error' };
       if (from && from === to) notice = { text: 'El idioma de origen y el de destino son el mismo. Elige otro idioma de destino.', cls: 'error' };
-      return { blob: bytesOut, name: file.name.replace(/\.pdf$/i,'')+'_traducido.pdf', previews: pages.map(p=>p.preview), notice };
+      return { blob: bytesOut, name: nextSaveName(file.name.replace(/\.pdf$/i,'')+'_traducido.pdf'), previews: pages.map(p=>p.preview), notice };
     }
 
     // ---- Imagen: OCR por palabra + conservación de color y formato (V8) ----
@@ -770,12 +790,20 @@
         : null;
       if (from && from === to) notice = { text: 'El idioma de origen y el de destino son el mismo. Elige otro idioma de destino.', cls: 'error' };
       const blob = await new Promise((res)=>canvas.toBlob(res, file.type || 'image/png'));
-      return { blob, name: file.name, previews: [canvas.toDataURL('image/png')], notice };
+      return { blob, name: nextSaveName(file.name), previews: [canvas.toDataURL('image/png')], notice };
     }
 
     fileInput.addEventListener('change', () => {
       const f = fileInput.files[0];
-      $('file-info').innerHTML = f ? `<div class="file"><b>${f.name}</b><small>${fmtSize(f.size)} · ${detectKind(f)==='pdf'?'PDF':'Imagen'}</small></div>` : 'Toca para elegir un PDF o una imagen';
+      const info = $('file-info');
+      info.textContent = '';
+      if (!f) { info.textContent = 'Toca para elegir un PDF o una imagen'; }
+      else {
+        const row = document.createElement('div'); row.className = 'file';
+        const name = document.createElement('b'); name.textContent = f.name;
+        const meta = document.createElement('small'); meta.textContent = `${fmtSize(f.size)} · ${detectKind(f)==='pdf'?'PDF':'Imagen'}`;
+        row.appendChild(name); row.appendChild(meta); info.appendChild(row);
+      }
       previewBox.innerHTML=''; shareBtn.style.display='none'; downloadLink.style.display='none';
       resultBox.classList.remove('on'); showMsg('');
     });
