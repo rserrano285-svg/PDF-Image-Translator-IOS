@@ -515,24 +515,19 @@
       return {r:best.r/best.count,g:best.g/best.count,b:best.b/best.count};
     }
 
-    // Borra el texto original estirando una franja limpia de arriba: funciona
-    // sobre fondos lisos y también sobre fotos (no deja rectángulos sólidos).
-    function wFillRegion(ctx, x, y, w, h) {
-      const left=Math.max(0,Math.floor(x)), top=Math.max(0,Math.floor(y));
-      const right=Math.min(ctx.canvas.width,Math.ceil(x+w)), bottom=Math.min(ctx.canvas.height,Math.ceil(y+h));
-      const bw=right-left, bh=bottom-top;
-      if (bw<=0||bh<=0) return;
-      const stripH=Math.max(3,Math.min(bh,Math.round(bh*0.6)));
-      let sy=top-stripH-2;
-      if (sy<0) sy=top+bh+2;
-      if (sy<0||sy+stripH>ctx.canvas.height) {
-        const c=wModeColor(ctx,left,top,bw,bh) || {r:255,g:255,b:255};
-        ctx.fillStyle=wToHex(c.r,c.g,c.b); ctx.fillRect(left,top,bw,bh); return;
+    // ¿Es liso el fondo alrededor de la línea? Si hay foto/degradado, no se traduce
+    // esa línea: es mejor dejar el original que destruir la imagen.
+    function wUniformBand(ctx, x, y, w, h) {
+      const area=wRead(ctx,x,y,w,h); if (!area) return false;
+      let min=255, max=0, total=0, sum=0;
+      const stepX=Math.max(1,Math.floor(area.w/60)), stepY=Math.max(1,Math.floor(area.h/8));
+      for (let py=0;py<area.h;py+=stepY) for (let px=0;px<area.w;px+=stepX) {
+        const i=(py*area.w+px)*4; if (area.data[i+3]<200) continue;
+        const l=0.2126*area.data[i]+0.7152*area.data[i+1]+0.0722*area.data[i+2];
+        min=Math.min(min,l); max=Math.max(max,l); sum+=l; total++;
       }
-      const tmp=document.createElement('canvas'); tmp.width=bw; tmp.height=stripH;
-      tmp.getContext('2d').drawImage(ctx.canvas,left,sy,bw,stripH,0,0,bw,stripH);
-      ctx.imageSmoothingEnabled=true;
-      ctx.drawImage(tmp,0,0,bw,stripH,left,top,bw,bh);
+      if (!total) return false;
+      return (max-min) < 55;
     }
 
     // Agrupa las palabras del OCR en líneas por altura de baseline.
@@ -598,9 +593,13 @@
         if (cur) rows.push(cur);
         if (rows.every((r)=>ctx.measureText(r).width<=maxWidth) && rows.length*size*1.08<=maxHeight) break;
       }
+      if (rows.length*size*1.08 > maxHeight) {
+        rows=[text];
+        ctx.font=`${bold?'bold ':''}${size}px sans-serif`;
+        const single=ctx.measureText(text).width;
+        if (single>maxWidth) { size=Math.max(7,size*maxWidth/single); ctx.font=`${bold?'bold ':''}${size}px sans-serif`; }
+      }
       const lh=size*1.08;
-      const fit=Math.max(1,Math.floor(maxHeight/lh));
-      if (rows.length>fit) { rows=rows.slice(0,fit); rows[fit-1]=rows[fit-1].replace(/\s+\S*$/,'')+'…'; }
       ctx.fillStyle=wToHex(color.r,color.g,color.b);
       rows.forEach((r,i)=>ctx.fillText(r,x,Math.min(ctx.canvas.height-2,top+size+i*lh)));
     }
@@ -736,18 +735,24 @@
         const full = line.items.map((w)=>w.str).join(' ').replace(/\s+/g,' ').trim();
         if (!/\p{L}/u.test(full)) continue;
         candidates++;
+        const left = Math.max(0,line.x-2), top = Math.max(0,line.y0-2);
+        const boxW = Math.min(line.x1-left+4, canvas.width-left);
+        const boxH = Math.min(line.maxH+4, canvas.height-top);
+        // Solo se traducen líneas sobre fondo liso; sobre fotos se deja el original.
+        const bandH = Math.max(4, Math.round(line.h*0.8));
+        const bandY = top - bandH - 2 >= 0 ? top - bandH - 2 : top + boxH + 2;
+        if (!wUniformBand(ctx,left,bandY,boxW,bandH)) continue;
+
         const segs = wColorSegments(line, ctx);
         for (const s of segs) s.out = await translateText(s.text, to, from);
         if (segs.some((s)=>s.out.trim() && s.out.trim()!==s.text.trim())) changed++;
 
-        const left = Math.max(0,line.x-2), top = Math.max(0,line.y0-2);
-        const boxW = Math.min(line.x1-left+4, canvas.width-left);
-        const boxH = Math.min(line.maxH+4, canvas.height-top);
-        // El color dominante de la zona respeta fondos negros, blancos y banners de color.
-        wFillRegion(ctx,left,top,boxW,boxH);
+        const bg = wModeColor(ctx,left,bandY,boxW,bandH,null,0) || {r:255,g:255,b:255};
+        ctx.fillStyle=wToHex(bg.r,bg.g,bg.b);
+        ctx.fillRect(left,top,boxW,boxH);
 
         const lineW = Math.max(24,line.x1-line.x);
-        const base = Math.max(9,Math.min(line.h*0.9,30));
+        const base = Math.max(9,Math.min(line.h*0.85,28));
         // Repartir el ancho también según lo largo que quede el texto traducido.
         const weights = segs.map((s)=>Math.max(24,(s.x1-s.x0),(s.out||s.text).length*base*0.5));
         const sumW = weights.reduce((a,b)=>a+b,0);

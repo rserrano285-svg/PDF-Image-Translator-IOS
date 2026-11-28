@@ -2,6 +2,11 @@
 
 Convención RS App: cada versión vive en su carpeta (`V1`, `V2`, …) y se registra aquí.
 
+## Corrección — Texto sobre foto (2026-11-28)
+
+- Si el fondo de una línea no es liso (foto, degradado), se deja el texto original: antes se estiraba una franja con texto y salían manchones.
+- Las líneas sobre fondo liso se rellenan con el color del borde limpio y se dibujan en una sola línea, sin solapes.
+
 ## Mejora — Fondos con foto (2026-11-28)
 
 - El borrado del texto original ya no pinta un color sólido: estira una franja limpia de la zona, así se conservan mejor las fotos y los fondos claros.
