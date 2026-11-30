@@ -2,6 +2,13 @@
 
 Convención RS App: cada versión vive en su carpeta (`V1`, `V2`, …) y se registra aquí.
 
+## Corrección — Agrupar líneas por tamaño similar (2026-11-30)
+
+- Una palabra solo se une a una línea si su tamaño es parecido: evita que una cifra grande («119») mezcle en una sola línea texto de otros tamaños.
+- Los huecos entre palabras se miden con la altura típica, no con la mayor.
+- Líneas de tamaños muy distintos ya no se unen en el mismo párrafo: cada una conserva su tamaño y color.
+- Registro `[traductor] párrafos` en consola para depurar el OCR.
+
 ## Corrección — Mismo motor de imagen que Windows (2026-11-29)
 
 - La PWA usa el mismo `image-translate.ts` de Windows, empaquetado como `image-engine.js`, con adaptadores para el OCR y el traductor de iOS.
