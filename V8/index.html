@@ -1,13 +1,13 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
-  <meta name="theme-color" content="#f2f6fc">
+  <meta name="theme-color" content="#070c14">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="PDF Translator">
   <meta name="application-name" content="PDF Image Translator IOS">
   <meta name="description" content="Traduce PDFs e imágenes en tu iPhone conservando el formato original.">
@@ -1015,11 +1015,21 @@
       catch (e) { if (e.name !== 'AbortError') showMsg('No se pudo compartir: ' + e.message, 'error'); }
     });
 
+    // Oscuro por defecto; se recuerda si el usuario elige claro.
+    try {
+      const saved = localStorage.getItem('pdfTranslator:theme');
+      if (saved === 'light' || saved === 'dark') {
+        document.documentElement.setAttribute('data-theme', saved);
+        $('theme').textContent = saved === 'dark' ? '☾' : '☀';
+      }
+    } catch (e) { /* sin almacenamiento */ }
+
     $('theme').addEventListener('click', () => {
       const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
       const next = isDark ? 'light' : 'dark';
       document.documentElement.setAttribute('data-theme', next);
       $('theme').textContent = next === 'dark' ? '☾' : '☀';
+      try { localStorage.setItem('pdfTranslator:theme', next); } catch (e) { /* ignorar */ }
     });
 
     // Actualización automática: si se publica una versión nueva, recargar una vez.
@@ -1045,7 +1055,7 @@
   <main>
     <header>
       <div class="brand"><span class="logo">L</span><div><h1>PDF Image Translator IOS</h1><p class="sub">Traduce PDFs e imágenes en tu iPhone, conservando el formato.</p></div></div>
-      <button class="btn secondary" id="theme" title="Cambiar tema">☀</button>
+      <button class="btn secondary" id="theme" title="Cambiar tema">☾</button>
     </header>
 
     <section class="card">

@@ -2,6 +2,11 @@
 
 Convención RS App: cada versión vive en su carpeta (`V1`, `V2`, …) y se registra aquí.
 
+## Mejora — Modo oscuro por defecto (2026-11-29)
+
+- La app abre en **modo oscuro**; el botón de la cabecera cambia a claro y la preferencia se guarda en `localStorage`.
+- Colores de tema y barra de estado del iPhone actualizados al oscuro.
+
 ## Corrección — Título completo y «la liga está amañada» (2026-11-29)
 
 - Igual que Windows: se ignoran manchas grandes de la foto, se usa la altura mediana de las palabras y se rechazan bloques gigantes.
