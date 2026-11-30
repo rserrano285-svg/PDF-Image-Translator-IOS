@@ -63,6 +63,7 @@
   </style>
   <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+  <script src="image-engine.js"></script>
   <script type="module">
     import * as pdfjsLib from 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs';
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
@@ -83,6 +84,49 @@
     };
 
     const $ = (id) => document.getElementById(id);
+
+    // Adaptadores para el motor de imagen compartido con Windows.
+    window.__iosTranslate = (text, to) =>
+      translateText(text, to, sourceSelect.value === 'auto' ? '' : sourceSelect.value);
+    window.__iosOcr = async (canvas) => {
+      const worker = await getOcrWorker(ocrLangs());
+      const { data } = await worker.recognize(canvas, {}, { text: true, blocks: true });
+      const lines = [], words = [];
+      const lineBox = (l) => {
+        const b = l.bbox || { x0: 0, y0: 0, x1: 0, y1: 0 };
+        return { x: b.x0 || 0, y: b.y0 || 0, w: Math.max(1, (b.x1 || 0) - (b.x0 || 0)), h: Math.max(1, (b.y1 || 0) - (b.y0 || 0)) };
+      };
+      const wordBox = (w) => {
+        const b = w.bbox || { x0: 0, y0: 0, x1: 0, y1: 0 };
+        return { x: b.x0 || 0, y0: b.y0 || 0, y1: b.y1 || 0, w: Math.max(1, (b.x1 || 0) - (b.x0 || 0)), h: Math.max(1, (b.y1 || 0) - (b.y0 || 0)) };
+      };
+      for (const block of data.blocks || []) {
+        for (const p of block.paragraphs || []) {
+          for (const l of p.lines || []) {
+            const str = (l.text || '').replace(/\s+/g, ' ').trim();
+            if (str) lines.push({ str, ...lineBox(l) });
+            for (const w of l.words || []) {
+              const s = (w.text || '').replace(/\s+/g, ' ').trim();
+              if (!s) continue;
+              words.push({ str: s, ...wordBox(w), confidence: w.confidence });
+            }
+          }
+        }
+      }
+      if (!lines.length) {
+        for (const l of data.lines || []) {
+          const str = (l.text || '').replace(/\s+/g, ' ').trim();
+          if (str) lines.push({ str, ...lineBox(l) });
+        }
+      }
+      if (!words.length) {
+        for (const w of data.words || []) {
+          const str = (w.text || '').replace(/\s+/g, ' ').trim();
+          if (str) words.push({ str, ...wordBox(w), confidence: w.confidence });
+        }
+      }
+      return { text: data.text || '', lines, words };
+    };
     const fileInput = $('file');
     const langSelect = $('lang');
     const sourceSelect = $('source');
@@ -957,6 +1001,14 @@
       return { blob, name: nextSaveName(file.name), previews: [canvas.toDataURL('image/png')], notice };
     }
 
+    // Motor de imagen compartido con Windows (mismo algoritmo exacto).
+    async function translateImageEngine(file, to) {
+      if (!window.ImageEngine) throw new Error('El motor de imagen no está disponible.');
+      setProgress('Traduciendo imagen…');
+      const r = await window.ImageEngine.translateImageIOS(file, to, nextSaveName(file.name));
+      return { blob: r.blob, name: r.name, previews: [r.preview], notice: null };
+    }
+
     fileInput.addEventListener('change', () => {
       const f = fileInput.files[0];
       const info = $('file-info');
@@ -978,7 +1030,7 @@
       translateBtn.disabled = true;
       msg.textContent='';
       try {
-        const result = detectKind(f)==='pdf' ? await translatePdf(f, langSelect.value) : await translateImage(f, langSelect.value);
+        const result = detectKind(f)==='pdf' ? await translatePdf(f, langSelect.value) : await translateImageEngine(f, langSelect.value);
         if (lastUrl) URL.revokeObjectURL(lastUrl);
         const url = URL.createObjectURL(result.blob);
         lastUrl = url;

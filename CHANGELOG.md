@@ -2,6 +2,12 @@
 
 Convención RS App: cada versión vive en su carpeta (`V1`, `V2`, …) y se registra aquí.
 
+## Corrección — Mismo motor de imagen que Windows (2026-11-29)
+
+- La PWA usa el mismo `image-translate.ts` de Windows, empaquetado como `image-engine.js`, con adaptadores para el OCR y el traductor de iOS.
+- Por fin comparte exactamente las correcciones del título: frase completa, línea vecina, corrección «la liga está amañada» y topes para no borrar la foto.
+- El service worker incluye el nuevo archivo (caché `v8-v8`).
+
 ## Mejora — Modo oscuro por defecto (2026-11-29)
 
 - La app abre en **modo oscuro**; el botón de la cabecera cambia a claro y la preferencia se guarda en `localStorage`.
