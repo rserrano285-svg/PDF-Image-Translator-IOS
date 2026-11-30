@@ -86,8 +86,14 @@
     const $ = (id) => document.getElementById(id);
 
     // Adaptadores para el motor de imagen compartido con Windows.
-    window.__iosTranslate = (text, to) =>
-      translateText(text, to, sourceSelect.value === 'auto' ? '' : sourceSelect.value);
+    window.__iosTranslate = (text, to) => {
+      // Limpieza específica del OCR del navegador (no afecta a Windows).
+      const clean = text
+        .replace(/\s+[A-ZÑa-zñ]$/, '')   // "LOS ANGELES J" -> "LOS ANGELES"
+        .replace(/\bLL\s+/g, '')         // "LL comptom" -> "comptom"
+        .trim();
+      return translateText(clean || text, to, sourceSelect.value === 'auto' ? '' : sourceSelect.value);
+    };
     window.__iosOcr = async (canvas) => {
       const worker = await getOcrWorker(['eng']);
       const { data } = await worker.recognize(canvas, {}, { text: true, blocks: true });
@@ -125,6 +131,7 @@
           if (str) words.push({ str, ...wordBox(w), confidence: w.confidence });
         }
       }
+      console.debug('[traductor] iOS palabras:', words.map((w) => w.str).join(' '));
       return { text: data.text || '', lines, words };
     };
     const fileInput = $('file');

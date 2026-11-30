@@ -2,6 +2,11 @@
 
 Convención RS App: cada versión vive en su carpeta (`V1`, `V2`, …) y se registra aquí.
 
+## Corrección — Limpieza del OCR solo en iOS (2026-12-01)
+
+- El adaptador de la PWA quita la «J» suelta al final de «LOS ÁNGELES J» y el «LL» ruidoso delante de «compton», sin tocar Windows ni el motor compartido.
+- Registro `[traductor] iOS palabras` en consola para ver qué leyó el OCR de la tercera línea del título.
+
 ## Corrección — Carga forzada del motor (2026-12-01)
 
 - El motor se sirve como `image-engine-v13.js` (nombre con versión) para que el service worker no reutilice la caché del archivo anterior.
