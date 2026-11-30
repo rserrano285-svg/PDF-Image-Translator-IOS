@@ -2,6 +2,11 @@
 
 Convención RS App: cada versión vive en su carpeta (`V1`, `V2`, …) y se registra aquí.
 
+## Corrección — Carga forzada del motor (2026-12-01)
+
+- El motor se sirve como `image-engine-v13.js` (nombre con versión) para que el service worker no reutilice la caché del archivo anterior.
+- De ahora en adelante cada cambio del motor lleva sufijo nuevo.
+
 ## Corrección — Etiquetas de mapa y contraste (2026-11-30)
 
 - Mismo fix que Windows: la etapa 2 descarta etiquetas cortas de mapa en minúsculas y el título usa blanco sobre fondo oscuro para que se lea.
