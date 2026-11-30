@@ -2,6 +2,11 @@
 
 Convención RS App: cada versión vive en su carpeta (`V1`, `V2`, …) y se registra aquí.
 
+## Corrección — OCR en inglés para el motor compartido (2026-11-30)
+
+- El adaptador de OCR usa solo inglés, igual que Windows, para que la confianza y la detección de “modo mapa” coincidan.
+- Así los nombres de ciudades (`Gardena`, `Lynwood`, `Paramount`) se dejan sin traducir como en Windows.
+
 ## Corrección — Agrupación por solapamiento vertical (2026-11-30)
 
 - Mismo fix que Windows: agrupación de palabras por solapamiento vertical, «119» separado del resto, números sueltos aceptados con menos confianza y registro `[traductor] párrafos (etapa 1)`.

@@ -89,7 +89,7 @@
     window.__iosTranslate = (text, to) =>
       translateText(text, to, sourceSelect.value === 'auto' ? '' : sourceSelect.value);
     window.__iosOcr = async (canvas) => {
-      const worker = await getOcrWorker(ocrLangs());
+      const worker = await getOcrWorker(['eng']);
       const { data } = await worker.recognize(canvas, {}, { text: true, blocks: true });
       const lines = [], words = [];
       const lineBox = (l) => {
