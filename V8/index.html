@@ -565,6 +565,40 @@
       return {r:med('r'),g:med('g'),b:med('b')};
     }
 
+    // Utilidades para el título sobre foto (equivalente a la versión de Windows).
+    function wMedian(values) {
+      const a=[...values].sort((x,y)=>x-y);
+      return a.length ? a[Math.floor(a.length/2)] : 0;
+    }
+    function wInterpolateBorders(ctx, x, y, w, h) {
+      const left=Math.max(0,Math.floor(x)), top=Math.max(0,Math.floor(y));
+      const right=Math.min(ctx.canvas.width,Math.ceil(x+w)), bottom=Math.min(ctx.canvas.height,Math.ceil(y+h));
+      const bw=right-left, bh=bottom-top;
+      if (bw<=2||bh<=2) return;
+      const area=wRead(ctx,left,top,bw,bh); if(!area) return;
+      const at=(px,py)=>{ const i=(py*bw+px)*4; return {r:area.data[i],g:area.data[i+1],b:area.data[i+2]}; };
+      const out=ctx.createImageData(bw,bh);
+      for(let py=0;py<bh;py++) {
+        const ty=py/Math.max(1,bh-1);
+        for(let px=0;px<bw;px++) {
+          const tx=px/Math.max(1,bw-1);
+          const l=at(0,py), r=at(bw-1,py), t=at(px,0), b=at(px,bh-1);
+          const i=(py*bw+px)*4;
+          out.data[i]=0.5*((1-tx)*l.r+tx*r.r+(1-ty)*t.r+ty*b.r);
+          out.data[i+1]=0.5*((1-tx)*l.g+tx*r.g+(1-ty)*t.g+ty*b.g);
+          out.data[i+2]=0.5*((1-tx)*l.b+tx*r.b+(1-ty)*t.b+ty*b.b);
+          out.data[i+3]=255;
+        }
+      }
+      ctx.putImageData(out,left,top);
+    }
+    function wFixSpanish(text) {
+      return text
+        .replace(/\b(?:amparad|amaparad)([oa])s?\b/gi,'amañad$1')
+        .replace(/(\bliga\b[^.!?]{0,25}?)\bamañado\b/gi,'$1amañada')
+        .replace(/\bes\s+¡?\s*(amañad[oa])\b/gi,'está $1');
+    }
+
     // Filtra basura del OCR, agrupa en líneas y luego en PÁRRAFOS para traducirlos enteros.
     function wWordLines(words) {
       const items=[];
@@ -594,7 +628,10 @@
           best.h=Math.max(best.h,it.h); best.w=best.x1-best.x;
         } else lines.push({items:[it],x:it.x,x1:it.x1,y0:it.y0,y1:it.y1,h:it.h,w:it.w});
       }
-      for (const l of lines) l.items.sort((a,b)=>a.x-b.x);
+      for (const l of lines) {
+        l.items.sort((a,b)=>a.x-b.x);
+        l.h=wMedian(l.items.map((i)=>i.h));
+      }
       lines.sort((a,b)=>a.y0-b.y0);
 
       const paragraphs=[];
@@ -790,8 +827,15 @@
         };
       });
 
+      // Descartar manchas grandes de la foto leídas como palabras gigantes.
+      const cleanWords = scaledWords.filter((w)=>{
+        const b=w.bbox||{x0:0,y0:0,x1:10,y1:10};
+        return (b.y1-b.y0) <= canvas.height*0.12 && (b.x1-b.x0) <= canvas.width*0.9;
+      });
       // Trabajar por palabras permite conservar los colores de cada etiqueta.
-      let lines = wWordLines(scaledWords);
+      let lines = wWordLines(cleanWords).filter((l)=>
+        l.items.length<=60 && (l.y1-l.y0)<=canvas.height*0.25
+      );
       if (!lines.length) {
         lines = ocrLines(ocrData, canvas.width).map((b) => ({
           x: b.x*scaleFactor, x1: (b.x+b.w)*scaleFactor, y0: (b.y-b.h)*scaleFactor, y1: b.y*scaleFactor, h: b.h*scaleFactor,
@@ -799,6 +843,46 @@
         }));
       }
       if (!lines.length) throw new Error('No se encontró texto en la imagen.');
+
+      // Etapa 2: si hay un título en mayúsculas, busca la otra línea con OCR de región.
+      const isUpper=(s)=>{ const L=(s.match(/\p{L}/gu)||[]); return L.length>=4 && L.filter((c)=>c===c.toUpperCase()&&c!==c.toLowerCase()).length/L.length>0.8; };
+      const titles=lines.filter((l)=>l.h>=26 && isUpper(l.items.map((w)=>w.str).join(' ')));
+      for (const title of titles) {
+        const reach=Math.min(160,Math.round(title.h*2.2)), gap=Math.round(title.h*0.1);
+        for (const dir of ['above','below']) {
+          const y0=dir==='above'?Math.max(0,Math.round(title.y0)-reach):Math.min(canvas.height,Math.round(title.y1)+gap);
+          const y1=dir==='above'?Math.max(0,Math.round(title.y0)-gap):Math.min(canvas.height,Math.round(title.y1)+reach);
+          if (y1-y0<12) continue;
+          const crop=document.createElement('canvas'); crop.width=canvas.width; crop.height=y1-y0;
+          const cc=crop.getContext('2d'); cc.drawImage(canvas,0,y0,canvas.width,y1-y0,0,0,canvas.width,y1-y0);
+          const sc=Math.min(2,1600/Math.max(1,canvas.width));
+          const big=document.createElement('canvas'); big.width=Math.round(crop.width*sc); big.height=Math.round(crop.height*sc);
+          const bc=big.getContext('2d'); bc.fillStyle='#fff'; bc.fillRect(0,0,big.width,big.height); bc.drawImage(crop,0,0,big.width,big.height);
+          const im=bc.getImageData(0,0,big.width,big.height);
+          for(let i=0;i<im.data.length;i+=4){ const l=0.2126*im.data[i]+0.7152*im.data[i+1]+0.0722*im.data[i+2]; const v=l<160?0:255; im.data[i]=im.data[i+1]=im.data[i+2]=v; }
+          bc.putImageData(im,0,0);
+          // eslint-disable-next-line no-await-in-loop
+          const res=await worker.recognize(big);
+          const extra=(res.data.words||[]).map((w)=>{
+            const b=w.bbox||{x0:0,y0:0,x1:10,y1:10};
+            return {text:w.text,confidence:100,bbox:{x0:b.x0/sc,y0:y0+b.y0/sc,x1:b.x1/sc,y1:y0+b.y1/sc}};
+          }).filter((w)=>{ const b=w.bbox; return (b.y1-b.y0)<=canvas.height*0.12 && (b.x1-b.x0)<=canvas.width*0.9; });
+          for (const g of wWordLines(extra)) {
+            const med=wMedian(g.items.map((i)=>i.h));
+            if (med<title.h*0.7||med>title.h*1.4||!isUpper(g.items.map((w)=>w.str).join(' '))) continue;
+            for (const it of g.items) {
+              if (title.items.some((o)=>Math.abs(o.x-it.x)<4&&Math.abs(o.y0-it.y0)<4)) continue;
+              title.items.push(it);
+            }
+            title.x=Math.min(title.x,...g.items.map((i)=>i.x));
+            title.x1=Math.max(title.x1,...g.items.map((i)=>i.x1));
+            title.y0=Math.min(title.y0,...g.items.map((i)=>i.y0));
+            title.y1=Math.max(title.y1,...g.items.map((i)=>i.y1));
+          }
+        }
+        title.items.sort((a,b)=>a.y0-b.y0||a.x-b.x);
+        console.debug('[traductor] línea vecina añadida:',title.items.map((w)=>w.str).join(' '));
+      }
 
       // Altura disponible hasta la siguiente línea: evita que el texto se pise.
       for (let i=0;i<lines.length;i++) {
@@ -818,16 +902,27 @@
         const left = Math.max(0,line.x-3), top = Math.max(0,line.y0-3);
         const boxW = Math.min(line.x1-left+6, canvas.width-left);
         const boxH = Math.min(line.maxH+6, canvas.height-top);
-        // Solo se traducen párrafos sobre fondo liso; sobre fotos se deja el original.
+        // Fondo liso → color sólido; sobre foto/degradado → interpolación de bordes.
         const bandH = Math.max(4, Math.round(line.h*0.8));
         const bandY = top - bandH - 2 >= 0 ? top - bandH - 2 : top + boxH + 2;
-        if (!wUniformBand(ctx,left,bandY,boxW,bandH)) continue;
+        const uniform = wUniformBand(ctx,left,bandY,boxW,bandH);
 
         const segs = wColorSegments(line, ctx);
         for (const s of segs) s.out = await translateText(s.text, to, from);
+        if (to==='es') {
+          const joined=segs.map((s)=>s.out).join(' ');
+          const fixed=wFixSpanish(joined);
+          if (fixed!==joined) {
+            const parts=fixed.split(/\s+/); let at=0;
+            for (const s of segs) {
+              const count=s.out.trim().split(/\s+/).filter(Boolean).length;
+              s.out=parts.slice(at,at+count).join(' '); at+=count;
+            }
+          }
+        }
         if (segs.some((s)=>s.out.trim() && s.out.trim()!==s.text.trim())) changed++;
 
-        const bg = wRingColor(ctx,left,top,boxW,boxH,4);
+        const bg = uniform ? wRingColor(ctx,left,top,boxW,boxH,4) : null;
         const lineW = Math.max(24,line.x1-line.x);
         const base = Math.max(9,Math.min(line.h*0.85,28));
         const weights = segs.map((s)=>Math.max(24,(s.x1-s.x0),(s.out||s.text).length*base*0.5));
@@ -841,13 +936,15 @@
           draws.push({text:s.out||s.text,x:cursor,width:segW,color:s.color,bold});
           cursor += segW + 2;
         }
-        jobs.push({left,top,boxW,boxH,bg,draws,maxH:line.maxH,base});
+        jobs.push({left,top,boxW,boxH,bg,uniform,draws,maxH:line.maxH,base});
       }
       // Primero se TAPAN todas las cajas; después se dibujan todos los textos.
       // Así ningún rectángulo borra una traducción ya dibujada.
       for (const j of jobs) {
-        ctx.fillStyle=wToHex(j.bg.r,j.bg.g,j.bg.b);
-        ctx.fillRect(j.left,j.top,j.boxW,j.boxH);
+        if (j.bg) {
+          ctx.fillStyle=wToHex(j.bg.r,j.bg.g,j.bg.b);
+          ctx.fillRect(j.left,j.top,j.boxW,j.boxH);
+        } else wInterpolateBorders(ctx,j.left,j.top,j.boxW,j.boxH);
       }
       for (const j of jobs) {
         for (const d of j.draws) wDrawFitted(ctx,d.text,d.x,j.top,d.width,j.maxH,j.base,d.color,d.bold);

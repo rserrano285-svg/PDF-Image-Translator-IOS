@@ -2,6 +2,13 @@
 
 Convención RS App: cada versión vive en su carpeta (`V1`, `V2`, …) y se registra aquí.
 
+## Corrección — Título completo y «la liga está amañada» (2026-11-29)
+
+- Igual que Windows: se ignoran manchas grandes de la foto, se usa la altura mediana de las palabras y se rechazan bloques gigantes.
+- Si el título está en mayúsculas, se busca la línea vecina con OCR de región ampliada y binarizada (alcance máximo 160 px, mismo tamaño de letra).
+- Las correcciones de español se aplican a la frase completa y se redistribuyen entre los segmentos de color: «amparado» → «amañado», concordancia con «liga» y «es amañado» → «está amañada».
+- Sobre foto se rellena interpolando los cuatro bordes en vez de borrar con blanco.
+
 ## Corrección — Auditoría de traducción de imágenes (2026-11-28)
 
 - Filtro de OCR: confianza ≥ 65, altura ≥ 10 px y al menos 2 letras.
