@@ -2,6 +2,10 @@
 
 Convención RS App: cada versión vive en su carpeta (`V1`, `V2`, …) y se registra aquí.
 
+## Corrección — Agrupación por solapamiento vertical (2026-11-30)
+
+- Mismo fix que Windows: agrupación de palabras por solapamiento vertical, «119» separado del resto, números sueltos aceptados con menos confianza y registro `[traductor] párrafos (etapa 1)`.
+
 ## Corrección — Agrupar líneas por tamaño similar (2026-11-30)
 
 - Una palabra solo se une a una línea si su tamaño es parecido: evita que una cifra grande («119») mezcle en una sola línea texto de otros tamaños.
