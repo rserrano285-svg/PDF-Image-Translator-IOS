@@ -2,6 +2,12 @@
 
 Convención RS App: cada versión vive en su carpeta (`V1`, `V2`, …) y se registra aquí.
 
+## Corrección — OCR sobre imagen inmutable y deduplicación (2026-12-03)
+
+- Motor regenerado **desde su fuente TypeScript** (`image-engine-v12.js`), no parcheado a mano.
+- El OCR secundario usa la imagen original; las detecciones se deduplican y los bloques ya traducidos no se redibujan.
+- Caché del service worker `v8-v12`.
+
 ## Corrección — Motor de imagen actualizado: mapas, texto centrado y nombres propios (2026-12-02)
 
 - **Causa de «UN jardinera» / «algunos QR meme»:** el adaptador de idioma del motor siempre devolvía «inglés», así que el filtro de frases reales dejaba pasar restos de mapas (Gardena + escudo de la autopista 91). Ahora el motor incluye la detección de idioma real.
