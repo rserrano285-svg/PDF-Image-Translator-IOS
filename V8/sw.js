@@ -1,10 +1,10 @@
-const CACHE = 'pdf-translator-v8-v14';
+const CACHE = 'pdf-translator-v8-v15';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE)
       .then((cache) => cache.addAll([
-        './', './index.html', './manifest.webmanifest', './image-engine-v13.js',
+        './', './index.html', './manifest.webmanifest', './ocr-langs.js', './image-engine-v14.js',
         './apple-touch-icon-v8.png', './icon-192-v8.png', './icon-512-v8.png'
       ]))
       .then(() => self.skipWaiting())

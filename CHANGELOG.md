@@ -2,6 +2,12 @@
 
 Convención RS App: cada versión vive en su carpeta (`V1`, `V2`, …) y se registra aquí.
 
+## Mejora — Idioma de origen y contexto de frase (2026-12-02)
+
+- `ocr-langs.js` respeta el idioma de origen elegido en la PWA (antes el adaptador usaba inglés fijo); en automático usa `eng,spa`.
+- El motor compartido trae la traducción por párrafo completo con contexto (`image-engine-v14.js`).
+- Prueba enfocada con `node:test` para `ocrLangs` (2/2 en verde).
+
 ## Corrección — Limpieza del OCR solo en iOS (2026-12-01)
 
 - El adaptador de la PWA quita la «J» suelta al final de «LOS ÁNGELES J» y el «LL» ruidoso delante de «compton», sin tocar Windows ni el motor compartido.

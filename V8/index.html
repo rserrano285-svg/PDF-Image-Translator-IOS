@@ -63,7 +63,8 @@
   </style>
   <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
-  <script src="image-engine-v13.js"></script>
+  <script src="ocr-langs.js"></script>
+  <script src="image-engine-v14.js"></script>
   <script type="module">
     import * as pdfjsLib from 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs';
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
@@ -95,7 +96,8 @@
       return translateText(clean || text, to, sourceSelect.value === 'auto' ? '' : sourceSelect.value);
     };
     window.__iosOcr = async (canvas) => {
-      const worker = await getOcrWorker(['eng']);
+      const langs = window.OcrLangs ? window.OcrLangs.ocrLangs(sourceSelect.value) : ['eng', 'spa'];
+      const worker = await getOcrWorker(langs);
       const { data } = await worker.recognize(canvas, {}, { text: true, blocks: true });
       const lines = [], words = [];
       const lineBox = (l) => {
