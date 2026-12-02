@@ -2,6 +2,12 @@
 
 Convención RS App: cada versión vive en su carpeta (`V1`, `V2`, …) y se registra aquí.
 
+## Corrección — Frases partidas y texto superpuesto (2026-12-03)
+
+- Motor regenerado desde la fuente TypeScript compartida (`image-engine-v13.js`).
+- Las frases que el OCR partía en dos líneas se unen antes de borrar y dibujar; cada bloque se compone una sola vez y no se encima con el siguiente.
+- Caché del service worker `v8-v13`.
+
 ## Corrección — OCR sobre imagen inmutable y deduplicación (2026-12-03)
 
 - Motor regenerado **desde su fuente TypeScript** (`image-engine-v12.js`), no parcheado a mano.
