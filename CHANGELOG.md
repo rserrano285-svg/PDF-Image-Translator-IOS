@@ -2,6 +2,12 @@
 
 Convención RS App: cada versión vive en su carpeta (`V1`, `V2`, …) y se registra aquí.
 
+## Corrección — Pie de página y versión del motor (2026-12-03)
+
+- Pie de iOS actualizado: ya no dice "V8" en el footer; ahora indica "Motor v13".
+- Motor regenerado desde la fuente TypeScript (`image-engine-v13.js`).
+- Caché del service worker `v13`.
+
 ## Corrección — Frases partidas y texto superpuesto (2026-12-03)
 
 - Motor regenerado desde la fuente TypeScript compartida (`image-engine-v13.js`).
