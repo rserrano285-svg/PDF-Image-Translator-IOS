@@ -63,8 +63,7 @@
   </style>
   <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
-  <script src="ocr-langs.js"></script>
-  <script src="image-engine-v14.js"></script>
+  <script src="image-engine.js"></script>
   <script type="module">
     import * as pdfjsLib from 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs';
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
@@ -87,18 +86,15 @@
     const $ = (id) => document.getElementById(id);
 
     // Adaptadores para el motor de imagen compartido con Windows.
-    window.__iosTranslate = (text, to) => {
-      // Limpieza específica del OCR del navegador (no afecta a Windows).
-      const clean = text
-        .replace(/\s+[A-ZÑa-zñ]$/, '')   // "LOS ANGELES J" -> "LOS ANGELES"
-        .replace(/\bLL\s+/g, '')         // "LL comptom" -> "comptom"
-        .trim();
-      return translateText(clean || text, to, sourceSelect.value === 'auto' ? '' : sourceSelect.value);
-    };
-    window.__iosOcr = async (canvas) => {
-      const langs = window.OcrLangs ? window.OcrLangs.ocrLangs(sourceSelect.value) : ['eng', 'spa'];
-      const worker = await getOcrWorker(langs);
+    window.__iosTranslate = (text, to) =>
+      translateText(text, to, sourceSelect.value === 'auto' ? '' : sourceSelect.value);
+    window.__iosOcr = async (canvas, options) => {
+      const worker = await getOcrWorker(ocrLangs());
+      // Modo de segmentación: '6' (un bloque) para franjas pequeñas del título; '3' (automático) para el resto.
+      const psm = options && options.psm ? String(options.psm) : '3';
+      try { await worker.setParameters({ tessedit_pageseg_mode: psm }); } catch (e) { /* se usa el modo actual */ }
       const { data } = await worker.recognize(canvas, {}, { text: true, blocks: true });
+      if (psm !== '3') { try { await worker.setParameters({ tessedit_pageseg_mode: '3' }); } catch (e) { /* ignorar */ } }
       const lines = [], words = [];
       const lineBox = (l) => {
         const b = l.bbox || { x0: 0, y0: 0, x1: 0, y1: 0 };
@@ -133,7 +129,6 @@
           if (str) words.push({ str, ...wordBox(w), confidence: w.confidence });
         }
       }
-      console.debug('[traductor] iOS palabras:', words.map((w) => w.str).join(' '));
       return { text: data.text || '', lines, words };
     };
     const fileInput = $('file');

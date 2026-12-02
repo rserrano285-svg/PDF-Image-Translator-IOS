@@ -2,30 +2,15 @@
 
 Convención RS App: cada versión vive en su carpeta (`V1`, `V2`, …) y se registra aquí.
 
-## Mejora — Idioma de origen y contexto de frase (2026-12-02)
+## Corrección — Motor de imagen actualizado: mapas, texto centrado y nombres propios (2026-12-02)
 
-- `ocr-langs.js` respeta el idioma de origen elegido en la PWA (antes el adaptador usaba inglés fijo); en automático usa `eng,spa`.
-- El motor compartido trae la traducción por párrafo completo con contexto (`image-engine-v14.js`).
-- Prueba enfocada con `node:test` para `ocrLangs` (2/2 en verde).
-
-## Corrección — Limpieza del OCR solo en iOS (2026-12-01)
-
-- El adaptador de la PWA quita la «J» suelta al final de «LOS ÁNGELES J» y el «LL» ruidoso delante de «compton», sin tocar Windows ni el motor compartido.
-- Registro `[traductor] iOS palabras` en consola para ver qué leyó el OCR de la tercera línea del título.
-
-## Corrección — Carga forzada del motor (2026-12-01)
-
-- El motor se sirve como `image-engine-v13.js` (nombre con versión) para que el service worker no reutilice la caché del archivo anterior.
-- De ahora en adelante cada cambio del motor lleva sufijo nuevo.
-
-## Corrección — Etiquetas de mapa y contraste (2026-11-30)
-
-- Mismo fix que Windows: la etapa 2 descarta etiquetas cortas de mapa en minúsculas y el título usa blanco sobre fondo oscuro para que se lea.
-
-## Corrección — OCR en inglés para el motor compartido (2026-11-30)
-
-- El adaptador de OCR usa solo inglés, igual que Windows, para que la confianza y la detección de “modo mapa” coincidan.
-- Así los nombres de ciudades (`Gardena`, `Lynwood`, `Paramount`) se dejan sin traducir como en Windows.
+- **Causa de «UN jardinera» / «algunos QR meme»:** el adaptador de idioma del motor siempre devolvía «inglés», así que el filtro de frases reales dejaba pasar restos de mapas (Gardena + escudo de la autopista 91). Ahora el motor incluye la detección de idioma real.
+- En imágenes con muchas etiquetas cortas (mapas) los nombres propios se dejan sin traducir y solo se traducen frases reales.
+- **Texto centrado:** las líneas centradas se agrupan en un solo párrafo y la traducción se centra en el mismo eje, con el interlineado del original.
+- Se recuperan palabras con confianza algo menor ("could've", "different") pegadas a palabras seguras, para que la frase no llegue con huecos al traductor.
+- Usuarios, marcas y sitios («SourceMessages», «@usuario», «sitio.com») no se traducen.
+- Fechas abreviadas («28 nov», «AM», «PT»); líneas del título con distinto tamaño se traducen por separado; una sola línea se mantiene en una línea.
+- `__iosOcr` acepta el modo de segmentación (`psm`) para leer franjas del título. Caché del service worker `v8-v11`.
 
 ## Corrección — Agrupación por solapamiento vertical (2026-11-30)
 
