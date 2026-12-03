@@ -1,4 +1,4 @@
-# PDF Image Translator IOS
+# RS PDF Image Translator
 
 PWA independiente para **iPhone** que traduce **PDFs e imágenes conservando el formato original**. Todo se procesa en el navegador del teléfono: el archivo no se sube a ningún servidor.
 

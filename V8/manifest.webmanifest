@@ -1,6 +1,6 @@
 {
-  "name": "PDF Image Translator IOS",
-  "short_name": "PDF Translator",
+  "name": "RS PDF Image Translator",
+  "short_name": "RS PDF Image",
   "description": "Traduce PDFs e imágenes conservando el formato y los colores, en tu iPhone",
   "start_url": "./",
   "scope": "./",

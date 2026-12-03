@@ -1,4 +1,4 @@
-const CACHE = 'pdf-translator-v14';
+const CACHE = 'pdf-translator-v15';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -15,9 +15,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
       .then((names) => Promise.all(names.filter((n) => n !== CACHE && (
-        n.startsWith('pdf-translator-v8-') ||
-        n.startsWith('pdf-translator-v7-') ||
-        n.startsWith('pdf-translator-v6-') ||
+        n.startsWith('pdf-translator-v') ||
         n.startsWith('pdf-image-translator-ios-')
       )).map((n) => caches.delete(n))))
       .then(() => self.clients.claim())

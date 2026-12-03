@@ -1,6 +1,14 @@
-# Changelog — PDF Image Translator IOS
+# Changelog — RS PDF Image Translator
 
 Convención RS App: cada versión vive en su carpeta (`V1`, `V2`, …) y se registra aquí.
+
+## Marca — RS PDF Image Translator (2026-12-02)
+
+- **iOS**: el nombre visible pasa a «RS PDF Image Translator» (título, cabecera, manifiesto y `apple-mobile-web-app-title`).
+- **Icono iOS**: nuevo logo «RS / PDF IMAGE» en azul sobre fondo oscuro, generado en 180, 192 y 512 px desde `tools/make_icons.py`.
+- El icono y el nombre de **Windows** no se tocan.
+- El cambio de nombres en GitHub se hará aparte; la URL actual del repositorio sigue vigente.
+- Caché del service worker `v15` para que el iPhone descargue el icono y el nombre nuevos.
 
 ## Corrección — Pie de página y versión del motor (2026-12-03)
 
