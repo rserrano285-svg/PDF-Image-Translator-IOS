@@ -8,6 +8,14 @@ Convención RS App: cada versión vive en su carpeta (`V1`, `V2`, …) y se regi
 - Motor regenerado desde la fuente TypeScript (`image-engine-v13.js`).
 - Caché del service worker `v13`.
 
+## Características — Caja de color, raya decorativa y control de tamaño (2026-12-03)
+
+- **Caja de color**: el programa detecta si el texto está sobre una capa/liso y conserva la caja con su color original. La caja crece hasta 35 % más ancho para que quepa el texto español; si aun así no cabe, se achica la letra (igual que hace Google).
+- **Raya decorativa**: se detecta la raya fina debajo del titular y el texto se limita para quedarse por encima de ella, sin tacharla.
+- **Tamaño**: el titular grande conserva el tamaño del original con poca holgura vertical. El texto pequeño sigue un poco más grande, como se pidió antes.
+- **Marcas RS-Pdf/Confidential**: se añadieron patrones en `isHandleOrBrand` para que “RS‑Pdf”, “Confidential” y marcas similares no se envíen al traductor.
+- Caché del service worker `v8-v14`.
+
 ## Corrección — Frases partidas y texto superpuesto (2026-12-03)
 
 - Motor regenerado desde la fuente TypeScript compartida (`image-engine-v13.js`).
