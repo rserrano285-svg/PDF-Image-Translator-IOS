@@ -2,7 +2,7 @@
 
 PWA independiente para **iPhone** que traduce **PDFs e imágenes conservando el formato original**. Todo se procesa en el navegador del teléfono: el archivo no se sube a ningún servidor.
 
-Es una aplicación **separada** de `Lingua IOS` (video) y de `PDF-Image-Translator-Windows` (escritorio).
+Es una aplicación **separada** de `RS Video Translator iOS` (video) y de `RS-PDF-Image-Translator-Windows` (escritorio).
 
 ## Qué hace
 
@@ -23,9 +23,9 @@ Abre la PWA (en HTTPS, o por HTTP en la misma Wi‑Fi), elige un PDF o imagen, s
 
 ## Versión y acceso
 
-Versión actual: ver [CHANGELOG.md](CHANGELOG.md) y las notas de release del repositorio — https://rserrano285-svg.github.io/PDF-Image-Translator-IOS/V8/
+Versión actual: ver [CHANGELOG.md](CHANGELOG.md) y las notas de release del repositorio — https://rserrano285-svg.github.io/RS-PDF-Image-Translator-IOS/V9/
 
-Convención RS App: cada versión vive en su carpeta (`V1`...`V8`); la raíz y el `404.html` redirigen a la última. Las versiones anteriores se conservan y siguen accesibles por su ruta (`V7` sirve como respaldo).
+Convención RS App: cada versión vive en su carpeta (`V1`...`V9`); la raíz y el `404.html` redirigen a la última. Las versiones anteriores se conservan y siguen accesibles por su ruta (`V8` sirve como respaldo).
 
 Los cambios de cada versión están en [CHANGELOG.md](CHANGELOG.md).
 
@@ -33,4 +33,4 @@ Los cambios de cada versión están en [CHANGELOG.md](CHANGELOG.md).
 
 Gratuita y de código abierto. Si te sirve: [PayPal (rene285serrano)](https://paypal.me/rene285serrano).
 
-Repositorio: https://github.com/rserrano285-svg/PDF-Image-Translator-IOS
+Repositorio: https://github.com/rserrano285-svg/RS-PDF-Image-Translator-IOS
